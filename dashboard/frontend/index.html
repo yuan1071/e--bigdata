@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>大数据分析看板</title>
+    <!-- 引入 ECharts（CDN） -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+    <!-- 引入 ECharts WordCloud 扩展 -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts-wordcloud@2/dist/echarts-wordcloud.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, "Microsoft YaHei", sans-serif;
+            background: #0f0f23;
+            color: #e0e0e0;
+            min-height: 100vh;
+        }
+        header {
+            text-align: center;
+            padding: 2rem;
+            background: linear-gradient(135deg, #1a1a3e, #2d1b69);
+        }
+        header h1 { font-size: 1.8rem; }
+        
+        /* ========== 系统状态提示横幅 ========== */
+        .system-status-banner {
+            width: 90%;
+            max-width: 1000px;
+            margin: 1rem auto;
+            padding: 1rem 1.5rem;
+            border-radius: 8px;
+            display: none;  /* 默认隐藏，有警告时显示 */
+            animation: slideDown 0.3s ease-out;
+        }
+        
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .system-status-banner.warning {
+            background: linear-gradient(135deg, #ff9800, #f57c00);
+            color: #fff;
+            border-left: 4px solid #fff;
+        }
+        
+        .system-status-banner.error {
+            background: linear-gradient(135deg, #f44336, #d32f2f);
+            color: #fff;
+            border-left: 4px solid #fff;
+        }
+        
+        .system-status-banner.info {
+            background: linear-gradient(135deg, #2196f3, #1976d2);
+            color: #fff;
+            border-left: 4px solid #fff;
+        }
+        
+        .system-status-banner h3 {
+            font-size: 1rem;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .system-status-banner p {
+            font-size: 0.85rem;
+            opacity: 0.9;
+            line-height: 1.5;
+        }
+        
+        .system-status-banner code {
+            background: rgba(0,0,0,0.2);
+            padding: 0.1rem 0.4rem;
+            border-radius: 3px;
+            font-family: 'Consolas', monospace;
+        }
+        
+        .system-status-banner .status-item {
+            display: inline-block;
+            margin-right: 1rem;
+            margin-top: 0.5rem;
+            padding: 0.25rem 0.75rem;
+            background: rgba(0,0,0,0.2);
+            border-radius: 4px;
+            font-size: 0.8rem;
+        }
+        
+        .system-status-banner .status-item.active {
+            background: rgba(76, 175, 80, 0.3);
+        }
+        
+        .system-status-banner .status-item.inactive {
+            background: rgba(244, 67, 54, 0.3);
+        }
+        
+        /* 关闭按钮 */
+        .system-status-banner .close-btn {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            background: none;
+            border: none;
+            color: #fff;
+            font-size: 1.2rem;
+            cursor: pointer;
+            opacity: 0.7;
+            transition: opacity 0.2s;
+        }
+        
+        .system-status-banner .close-btn:hover {
+            opacity: 1;
+        }
+        
+        .chart-container {
+            width: 90%;
+            max-width: 800px;
+            height: 450px;
+            margin: 2rem auto;
+            background: rgba(255,255,255,0.05);
+            border-radius: 12px;
+            padding: 1rem;
+        }
+        /* 搜索框样式 */
+        .search-container {
+            width: 90%;
+            max-width: 600px;
+            margin: 1.5rem auto;
+            display: flex;
+            gap: 0.5rem;
+        }
+        .search-container input {
+            flex: 1;
+            padding: 0.75rem 1rem;
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 8px;
+            background: rgba(255,255,255,0.1);
+            color: #e0e0e0;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+        .search-container input:focus {
+            border-color: #7c4dff;
+        }
+        .search-container input::placeholder {
+            color: #888;
+        }
+        .search-hint {
+            width: 90%;
+            max-width: 600px;
+            margin: -1rem auto 1rem;
+            color: #888;
+            font-size: 0.85rem;
+            text-align: center;
+        }
+        .search-hint code {
+            background: rgba(255,255,255,0.1);
+            padding: 0.1rem 0.4rem;
+            border-radius: 4px;
+            color: #448aff;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>📊 大数据分析看板</h1>
+        <p>Milestone 4 · 前后端分离架构</p>
+    </header>
+
+    <!-- ========== 系统状态提示横幅 ========== -->
+    <div id="systemStatusBanner" class="system-status-banner" style="display: none; position: relative;">
+        <button class="close-btn" onclick="closeStatusBanner()">×</button>
+        <h3 id="statusBannerTitle">⚠️ 系统降级通知</h3>
+        <p id="statusBannerMessage"></p>
+        <div id="statusBannerItems"></div>
+    </div>
+
+    <!-- 搜索框区域 -->
+    <div class="search-container">
+        <input type="text" id="searchInput" placeholder="输入关键词或正则表达式，如 ^苹果|iphone 或 [差烂]" />
+    </div>
+    <p class="search-hint">支持正则：如 <code>^苹果|iphone</code> 匹配以苹果开头或包含 iphone，<code>[差烂]</code> 匹配包含差或烂</p>
+    
+    <!-- 词云图容器 -->
+    <div class="chart-container" id="wordCloudChart" style="height: 350px;"></div>
+    
+    <div class="chart-container" id="categoryChart"></div>
+    <div class="chart-container" id="sentimentChart"></div>
+    <script>
+        // ============ 全局状态机 ============
+        const dashboardState = {
+            category: null,    // 当前选中品类（如 "手机", null 表示全部）
+            sentiment: "",     // 当前选中情感（如 "正面", "负面", "" 表示全部）
+            searchQuery: ""    // 当前检索关键词
+        };
+
+        // ============ 系统状态检测 ============
+        // 页面加载时检测系统状态
+        async function checkSystemStatus() {
+            try {
+                const response = await fetch('/api/system-status');
+                const status = await response.json();
+                
+                console.log('系统状态:', status);
+                
+                // 检查是否需要显示警告横幅
+                if (!status.llm_active || status.data_fallback || status.warnings.length > 0) {
+                    showStatusBanner(status);
+                }
+            } catch (error) {
+                console.error('系统状态检测失败:', error);
+            }
+        }
+
+        // 显示状态横幅
+        function showStatusBanner(status) {
+            const banner = document.getElementById('systemStatusBanner');
+            const title = document.getElementById('statusBannerTitle');
+            const message = document.getElementById('statusBannerMessage');
+            const items = document.getElementById('statusBannerItems');
+            
+            // 确定横幅类型
+            let bannerType = 'info';
+            let titleText = 'ℹ️ 系统状态提示';
+            let messageText = '';
+            
+            // LLM 未激活
+            if (!status.llm_active) {
+                bannerType = 'warning';
+                titleText = '⚠️ 大模型功能已降级';
+                messageText = '当前大模型功能已降级为内置规则库计算。';
+                
+                if (status.llm_reason === 'API_KEY_MISSING') {
+                    messageText += '请配置环境变量 <code>SILICONFLOW_API_KEY</code>、<code>DASHSCOPE_API_KEY</code> 或 <code>OPENAI_API_KEY</code> 以启用完整功能。';
+                }
+            }
+            
+            // 数据降级
+            if (status.data_fallback) {
+                bannerType = 'warning';
+                titleText = '⚠️ 数据降级模式';
+                messageText = `当前使用 ${status.data_source} 数据源（降级方案）。`;
+            }
+            
+            // 其他警告
+            if (status.warnings && status.warnings.length > 0) {
+                bannerType = 'warning';
+                titleText = '⚠️ 系统警告';
+                messageText = '系统检测到以下问题：';
+            }
+            
+            // 设置横幅样式
+            banner.className = `system-status-banner ${bannerType}`;
+            banner.style.display = 'block';
+            title.textContent = titleText;
+            message.innerHTML = messageText;
+            
+            // 添加状态项
+            let itemsHtml = '';
+            if (status.llm_active !== undefined) {
+                itemsHtml += `<span class="status-item ${status.llm_active ? 'active' : 'inactive'}">LLM: ${status.llm_active ? '✓ 已启用' : '✗ 未启用'}</span>`;
+            }
+            if (status.data_count !== undefined) {
+                itemsHtml += `<span class="status-item">数据量：${status.data_count} 条</span>`;
+            }
+            if (status.duckdb_available !== undefined) {
+                itemsHtml += `<span class="status-item ${status.duckdb_available ? 'active' : 'inactive'}">DuckDB: ${status.duckdb_available ? '✓ 可用' : '✗ 不可用'}</span>`;
+            }
+            
+            // 添加警告列表
+            if (status.warnings && status.warnings.length > 0) {
+                itemsHtml += '<div style="margin-top: 0.75rem; font-size: 0.8rem; opacity: 0.9;">';
+                status.warnings.forEach((warning, index) => {
+                    itemsHtml += `<div>• ${warning}</div>`;
+                });
+                itemsHtml += '</div>';
+            }
+            
+            items.innerHTML = itemsHtml;
+        }
+
+        // 关闭状态横幅
+        function closeStatusBanner() {
+            const banner = document.getElementById('systemStatusBanner');
+            banner.style.display = 'none';
+        }
+
+        // ============ 防抖函数（Debounce） ============
+        // 功能：确保函数在最后一次调用后延迟 wait 毫秒才执行，期间重复调用会重置计时
+        function debounce(func, wait) {
+            let timeout = null;
+            return function(...args) {
+                clearTimeout(timeout);
+                timeout = setTimeout(() => func.apply(this, args), wait);
+            };
+        }
+
+        // ============ 统一数据获取函数 ============
+        async function fetchFilteredData() {
+            const params = new URLSearchParams();
+            if (dashboardState.category) params.append('cat', dashboardState.category);
+            if (dashboardState.sentiment) params.append('sentiment', dashboardState.sentiment);
+            if (dashboardState.searchQuery) params.append('query', dashboardState.searchQuery);
+
+            // 并行请求四个 API（包括词云）
+            const [categoryRes, sentimentRes, reviewsRes, wordCloudRes] = await Promise.all([
+                fetch(`/api/category-distribution?${params.toString()}`),
+                fetch(`/api/sentiment-overview?${params.toString()}`),
+                fetch(`/api/reviews?${params.toString()}&limit=20`),
+                fetch(`/api/wordcloud?${params.toString()}&top_k=40`)
+            ]);
+
+            const categoryData = await categoryRes.json();
+            const sentimentData = await sentimentRes.json();
+            const reviewsData = await reviewsRes.json();
+            const wordCloudData = await wordCloudRes.json();
+
+            updateCategoryChart(categoryData);
+            updateSentimentChart(sentimentData);
+            updateReviewsList(reviewsData);
+            updateWordCloud(wordCloudData);
+        }
+
+        // 使用防抖包装搜索处理函数：用户停止打字 400ms 后才触发请求
+        const debouncedSearch = debounce(function(query) {
+            dashboardState.searchQuery = query;
+            console.log('执行搜索:', query);
+            fetchFilteredData();
+        }, 400);
+
+        // ============ 图表更新函数 ============
+        function updateCategoryChart(data) {
+            categoryChart.setOption({
+                title: {
+                    text: '商品品类分布' + (dashboardState.category ? ` (${dashboardState.category})` : ''),
+                    left: 'center',
+                    textStyle: { color: '#ccc' }
+                },
+                tooltip: { trigger: 'axis' },
+                xAxis: {
+                    type: 'category',
+                    data: data.categories,
+                    axisLabel: { color: '#ccc', rotate: 30 }
+                },
+                yAxis: {
+                    type: 'value',
+                    axisLabel: { color: '#ccc' }
+                },
+                series: [{
+                    type: 'bar',
+                    data: data.counts,
+                    itemStyle: {
+                        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                            { offset: 0, color: '#7c4dff' },
+                            { offset: 1, color: '#448aff' }
+                        ])
+                    },
+                    // 高亮选中的品类
+                    emphasis: {
+                        itemStyle: {
+                            color: '#ff9800'
+                        }
+                    }
+                }]
+            }, true); // 非合并模式，防止数据残留
+        }
+
+        function updateSentimentChart(data) {
+            if (!data.data || data.data.length === 0) return;
+
+            const categories = data.data.map(item => item.category);
+            const sentimentKeys = Object.keys(data.data[0]).filter(k => k !== 'category');
+
+            const series = sentimentKeys.map(key => ({
+                name: key,
+                type: 'bar',
+                stack: 'total',
+                data: data.data.map(item => item[key]),
+                emphasis: {
+                    itemStyle: { shadowBlur: 10, shadowColor: 'rgba(0,0,0,0.3)' }
+                }
+            }));
+
+            const colors = {
+                '正面': '#67c23a',
+                '负面': '#f56c6c',
+                '中性': '#e6a23c'
+            };
+            series.forEach(s => {
+                if (colors[s.name]) {
+                    s.itemStyle = { color: colors[s.name] };
+                }
+            });
+
+            sentimentChart.setOption({
+                title: {
+                    text: '各品类情感分布' + (dashboardState.sentiment ? ` (${dashboardState.sentiment})` : ''),
+                    left: 'center',
+                    textStyle: { color: '#ccc' }
+                },
+                tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                legend: {
+                    data: sentimentKeys,
+                    top: '30px',
+                    textStyle: { color: '#ccc' },
+                    selectedMode: 'single'
+                },
+                xAxis: {
+                    type: 'category',
+                    data: categories,
+                    axisLabel: { color: '#ccc', rotate: 30 }
+                },
+                yAxis: {
+                    type: 'value',
+                    axisLabel: { color: '#ccc' }
+                },
+                series: series
+            }, true); // 非合并模式，防止数据残留
+        }
+
+        // ============ 词云图更新函数 ============
+        function updateWordCloud(data) {
+            // 先清空图表，防止残留
+            wordCloudChart.clear();
+            
+            if (!data.data || data.data.length === 0) {
+                wordCloudChart.setOption({
+                    title: {
+                        text: '高频关键词云（点击词语添加到搜索）',
+                        left: 'center',
+                        textStyle: { color: '#ccc', fontSize: 14 }
+                    },
+                    series: [{ type: 'wordCloud', data: [] }]
+                });
+                return;
+            }
+
+            wordCloudChart.setOption({
+                title: {
+                    text: '高频关键词云（点击词语添加到搜索）',
+                    left: 'center',
+                    textStyle: { color: '#ccc', fontSize: 14 }
+                },
+                tooltip: {
+                    show: true,
+                    formatter: function(item) {
+                        return `${item.name}: ${item.value} 次`;
+                    }
+                },
+                series: [{
+                    type: 'wordCloud',
+                    shape: 'circle',
+                    left: 'center',
+                    top: 'center',
+                    width: '90%',
+                    height: '85%',
+                    right: null,
+                    bottom: null,
+                    // 词大小范围
+                    sizeRange: [12, 36],
+                    // 旋转角度范围
+                    rotationRange: [-45, 45],
+                    // 词间距
+                    gridSize: 8,
+                    // 是否允许超出容器
+                    drawOutOfBound: false,
+                    // 布局动画
+                    layoutAnimation: true,
+                    // 文本样式
+                    textStyle: {
+                        fontFamily: 'sans-serif',
+                        fontWeight: 'bold',
+                        color: function() {
+                            // 随机生成鲜艳颜色
+                            const colors = [
+                                '#7c4dff', '#448aff', '#67c23a', 
+                                '#ff9800', '#f56c6c', '#00bcd4',
+                                '#e91e63', '#9c27b0'
+                            ];
+                            return colors[Math.floor(Math.random() * colors.length)];
+                        }
+                    },
+                    emphasis: {
+                        focus: 'self',
+                        textStyle: {
+                            shadowBlur: 10,
+                            shadowColor: '#333'
+                        }
+                    },
+                    data: data.data.map(item => ({
+                        name: item.name,
+                        value: item.value
+                    }))
+                }]
+            });
+        }
+
+        // ============ 初始化图表 ============
+        const categoryChart = echarts.init(document.getElementById('categoryChart'));
+        const sentimentChart = echarts.init(document.getElementById('sentimentChart'));
+        const wordCloudChart = echarts.init(document.getElementById('wordCloudChart'));
+
+        // 初始加载数据
+        fetchFilteredData();
+        
+        // 检测系统状态（显示降级提示）
+        checkSystemStatus();
+
+        // ============ 事件绑定（只在初始化时执行一次） ============
+        // 防御性编程：先解绑再绑定，防止重复绑定
+        
+        // 词云图点击联动：点击词 → 追加到搜索框
+        wordCloudChart.off('click');
+        wordCloudChart.on('click', function(params) {
+            const clickedWord = params.name;
+            const searchInput = document.getElementById('searchInput');
+
+            // 将点击的词追加到搜索框
+            const currentValue = searchInput.value.trim();
+            if (currentValue) {
+                searchInput.value = currentValue + ' ' + clickedWord;
+            } else {
+                searchInput.value = clickedWord;
+            }
+
+            // 触发防抖搜索
+            debouncedSearch(searchInput.value);
+
+            console.log('词云点击:', clickedWord, '→ 搜索:', searchInput.value);
+        });
+
+        // ============ 评论列表更新函数 ============
+        function updateReviewsList(data) {
+            // 如果已存在评论容器则先移除
+            const existingList = document.querySelector('.reviews-container');
+            if (existingList) existingList.remove();
+
+            // 创建评论容器
+            const container = document.createElement('div');
+            container.className = 'reviews-container';
+            container.style.cssText = `
+                width: 90%;
+                max-width: 800px;
+                margin: 2rem auto;
+                background: rgba(255,255,255,0.05);
+                border-radius: 12px;
+                padding: 1rem;
+                max-height: 400px;
+                overflow-y: auto;
+            `;
+
+            const title = document.createElement('h3');
+            title.textContent = `评论列表 ${data.total > 0 ? `(共 ${data.total} 条)` : ''}`;
+            title.style.cssText = 'margin-bottom: 1rem; color: #ccc; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 0.5rem;';
+            container.appendChild(title);
+
+            if (data.data && data.data.length > 0) {
+                data.data.forEach((item, index) => {
+                    const reviewItem = document.createElement('div');
+                    reviewItem.style.cssText = `
+                        padding: 0.75rem;
+                        margin-bottom: 0.5rem;
+                        background: rgba(255,255,255,0.03);
+                        border-radius: 6px;
+                        border-left: 3px solid ${item.sentiment === '正面' ? '#67c23a' : item.sentiment === '负面' ? '#f56c6c' : '#e6a23c'};
+                    `;
+                    
+                    const sentimentTag = `<span style="display:inline-block;padding:0.1rem 0.4rem;border-radius:3px;font-size:0.75rem;background:${item.sentiment === '正面' ? '#67c23a' : item.sentiment === '负面' ? '#f56c6c' : '#e6a23c'};color:#fff;margin-right:0.5rem;">${item.sentiment}</span>`;
+                    const catTag = `<span style="display:inline-block;padding:0.1rem 0.4rem;border-radius:3px;font-size:0.75rem;background:#7c4dff;color:#fff;margin-right:0.5rem;">${item.cat}</span>`;
+                    
+                    reviewItem.innerHTML = `
+                        <div style="margin-bottom:0.4rem;">${catTag}${sentimentTag}</div>
+                        <div style="color:#e0e0e0;line-height:1.5;">${item.review || '无评论内容'}</div>
+                    `;
+                    container.appendChild(reviewItem);
+                });
+            } else {
+                const emptyMsg = document.createElement('p');
+                emptyMsg.textContent = '暂无评论数据';
+                emptyMsg.style.cssText = 'color: #888; text-align: center; padding: 2rem;';
+                container.appendChild(emptyMsg);
+            }
+
+            document.body.appendChild(container);
+        }
+
+        // ============ 搜索框事件绑定（带防抖） ============
+        const searchInput = document.getElementById('searchInput');
+        searchInput.addEventListener('input', function(e) {
+            const query = e.target.value.trim();
+            // 调用防抖后的搜索函数
+            debouncedSearch(query);
+        });
+
+        // ============ 联动 A: 品类 -> 情感 ============
+        categoryChart.off('click');
+        categoryChart.on('click', function (params) {
+            const selectedCategory = params.name;
+
+            // 如果点击的是已选中的品类，则重置；否则更新选中品类
+            if (dashboardState.category === selectedCategory) {
+                dashboardState.category = null;
+                dashboardState.sentiment = "";
+            } else {
+                dashboardState.category = selectedCategory;
+            }
+
+            console.log('品类点击，当前状态:', dashboardState);
+            fetchFilteredData();
+        });
+
+        // ============ 联动 B: 情感 -> 品类 ============
+        sentimentChart.off('click');
+        sentimentChart.on('click', function (params) {
+            // params.seriesName 是情感类型（如 "正面"、"负面"）
+            const selectedSentiment = params.seriesName;
+
+            // 如果点击的是已选中的情感，则重置；否则更新选中情感
+            if (dashboardState.sentiment === selectedSentiment) {
+                dashboardState.sentiment = "";
+            } else {
+                dashboardState.sentiment = selectedSentiment;
+            }
+
+            console.log('情感点击，当前状态:', dashboardState);
+            fetchFilteredData();
+        });
+
+        // 响应窗口缩放
+        window.addEventListener('resize', () => {
+            categoryChart.resize();
+            sentimentChart.resize();
+            wordCloudChart.resize();
+        });
+    </script>
+</body>
+</html>

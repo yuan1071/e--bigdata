@@ -1,0 +1,290 @@
+# ============================================================
+# 大数据项目 .gitignore 规则
+# 目标：防止提交大体积数据文件、数据库、虚拟环境和 IDE 缓存
+# ============================================================
+
+# ============================================================
+# 1. 数据文件（CSV, Parquet, JSONL 等）
+# ============================================================
+
+# 所有 CSV 文件（包括根目录和子目录）
+*.csv
+!requirements.txt
+
+# 所有 Parquet 数据文件
+*.parquet
+
+# JSONL 日志文件（实时数据流）
+*.jsonl
+
+# 其他大数据文件格式
+*.orc
+*.avro
+*.feather
+*.h5
+*.hdf5
+
+# 模型文件（体积大，可重新训练）
+*.pkl
+*.model
+*.bin
+*.pt
+*.pth
+*.onnx
+*.joblib
+
+# 向量化矩阵和特征文件
+*.npz
+*.npy
+
+# 图片输出（SHAP 图等）
+*.png
+*.jpg
+*.jpeg
+*.svg
+!favicon.ico
+
+# ============================================================
+# 2. 数据库文件（DuckDB, SQLite 等）
+# ============================================================
+
+# DuckDB 数据库文件
+*.db
+*.duckdb
+*.db.sqlite
+*.db.sqlite3
+
+# DuckDB 临时文件和锁文件
+*.db.tmp
+*.db.wal
+*.db.shm
+*.db-journal
+*-wal
+*-shm
+
+# SQLite 相关
+*.sqlite
+*.sqlite3
+
+# 其他数据库文件
+*.mdb
+*.dbf
+
+# ============================================================
+# 3. Python 虚拟环境
+# ============================================================
+
+# 标准虚拟环境目录
+.venv/
+venv/
+env/
+ENV/
+test_env/
+.env/
+
+# Conda 环境
+.conda/
+conda-env/
+
+# 虚拟环境标记文件
+.pyvenv
+*.egg-info/
+*.egg
+
+# ============================================================
+# 4. IDE 缓存与配置
+# ============================================================
+
+# VS Code
+.vscode/
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# PyCharm / IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+*.ipynb
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+.Python
+
+# 构建输出
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.manifest
+*.spec
+
+# ============================================================
+# 5. 操作系统文件
+# ============================================================
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.cab
+*.msi
+*.msix
+*.msm
+*.msp
+*.lnk
+
+# Linux
+*~
+.fuse_hidden*
+.Trash-*
+.nfs*
+
+# ============================================================
+# 6. 日志与临时文件
+# ============================================================
+
+# 日志文件
+*.log
+logs/
+
+# 临时文件
+*.tmp
+*.bak
+*.swp
+*.swo
+*~
+.cache/
+.temp/
+.tmp/
+
+# 死信日志（运行时生成）
+dead_letter.log
+processed_logs.jsonl
+scored_events.csv
+
+# ============================================================
+# 7. 配置文件（包含敏感信息）
+# ============================================================
+
+# 环境变量文件（API Key 等敏感信息）
+.env
+.env.local
+.env.*.local
+*.env
+
+# 密钥文件
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+
+# 配置文件模板（实际配置应手动创建）
+!*.env.example
+!*.env.template
+
+# ============================================================
+# 8. 测试与覆盖率报告
+# ============================================================
+
+# 测试覆盖率
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+coverage.json
+
+# pytest
+.pytest_cache/
+.tox/
+.nox/
+
+# ============================================================
+# 9. 文档生成
+# ============================================================
+
+# Sphinx 文档
+_docs/
+docs/_build/
+
+# MkDocs
+site/
+
+# ============================================================
+# 10. 其他应忽略的文件
+# ============================================================
+
+# Git 相关（但保留 .gitignore 本身）
+.gitattributes
+# .gitignore 本身应该被跟踪
+!/.gitignore
+
+# 项目特定文件
+MEMORY.md
+*.md.bak
+
+# 大型配置文件
+config.local.yaml
+pipeline.local.yaml
+
+# ============================================================
+# 保留规则（不忽略的重要文件）
+# ============================================================
+
+# 不要忽略 README 和其他文档
+!README.md
+!README_M2.md
+!ARCHITECTURE.md
+!LICENSE
+!CHANGELOG.md
+
+# 不要忽略源代码
+!*.py
+!*.html
+!*.css
+!*.js
+!*.json
+!*.yaml
+!*.yml
+!*.xml
+!*.conf
+
+# 不要忽略 requirements.txt
+!requirements.txt
+
+# 不要忽略示例数据（如果体积小）
+# !data/sample_*.csv
+
+# ============================================================
+# 已存在的大文件处理（git rm --cached）
+# ============================================================
+# 如果这些文件已经被 Git 跟踪，需要执行以下命令移除：
+# git rm --cached user_behavior_100M.csv
+# git rm --cached clean_data.parquet
+# git rm --cached m1_final_clean.parquet
+# git rm --cached analytics.db
+# ============================================================
